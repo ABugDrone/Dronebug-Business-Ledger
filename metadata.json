@@ -1,0 +1,6 @@
+{
+  "name": "Dronebug Ledger",
+  "description": "Simple journal-entry accounting notebook for inventory cost (debit) and confirmed cash or bank transfer sales (credit), built by Dronebug Technologies and Services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Cascadia Mono', Consolas, monospace;
+    --app-page: #f8fafc;
+    --app-surface: #ffffff;
+    --app-surface-2: #f1f5f9;
+    --app-surface-3: #e2e8f0;
+    --app-line: #e2e8f0;
+    --app-text: #0f172a;
+    --app-muted: #64748b;
+  }
+
+  html, body, #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--app-page);
+    color: var(--app-text);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular,
+  input[type='number'],
+  input[type='date'],
+  table th,
+  table td {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+  }
+
+  /* Numeric fields keep room for figures like 1,250,000.00 while typing. */
+  input[type='number'] {
+    letter-spacing: 0.01em;
+    min-width: 5.5rem;
+  }
+
+  .num-input {
+    min-width: 6.75rem;
+  }
+
+  .field {
+    background-color: var(--app-surface);
+    color: var(--app-text);
+    color-scheme: light;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Dark appearance, made from the same screens so no view is missed. */
+[data-theme='dark'] {
+  --app-page: #0b1220;
+  --app-surface: #111a2b;
+  --app-surface-2: #0e1626;
+  --app-surface-3: #1c2a3e;
+  --app-line: #2a3a52;
+  --app-text: #edf3fb;
+  --app-muted: #9fb0c6;
+}
+
+[data-theme='dark'] body { background-color: var(--app-page); color: var(--app-text); }
+[data-theme='dark'] [class*='bg-white'] { background-color: var(--app-surface); }
+[data-theme='dark'] [class*='bg-slate-50'] { background-color: var(--app-surface-2); }
+[data-theme='dark'] [class*='bg-slate-100'] { background-color: var(--app-surface-3); }
+[data-theme='dark'] [class*='bg-slate-200'] { background-color: var(--app-surface-3); }
+[data-theme='dark'] [class*='text-slate-900'] { color: var(--app-text); }
+[data-theme='dark'] [class*='text-slate-800'] { color: var(--app-text); }
+[data-theme='dark'] [class*='text-slate-700'] { color: #d7e2f0; }
+[data-theme='dark'] [class*='text-slate-600'] { color: #c3d1e3; }
+[data-theme='dark'] [class*='text-slate-500'] { color: var(--app-muted); }
+[data-theme='dark'] [class*='text-slate-400'] { color: #8296af; }
+[data-theme='dark'] [class*='border-slate-100'] { border-color: var(--app-line); }
+[data-theme='dark'] [class*='border-slate-200'] { border-color: var(--app-line); }
+[data-theme='dark'] [class*='border-slate-300'] { border-color: #3a4c66; }
+[data-theme='dark'] [class*='divide-slate-100'] > * + * { border-color: var(--app-line); }
+[data-theme='dark'] [class*='divide-slate-200'] > * + * { border-color: var(--app-line); }
+[data-theme='dark'] [class*='bg-amber-50'] { background-color: #3a2d13; }
+[data-theme='dark'] [class*='bg-red-50'] { background-color: #3b1922; }
+[data-theme='dark'] [class*='bg-emerald-50'] { background-color: #10312b; }
+[data-theme='dark'] [class*='placeholder:text-slate-400']::placeholder { color: #8296af; }
+[data-theme='dark'] input,
+[data-theme='dark'] select,
+[data-theme='dark'] textarea { color-scheme: dark; }
+[data-theme='dark'] .field { background-color: var(--app-surface); color: var(--app-text); }
+[data-theme='dark'] a:focus-visible,
+[data-theme='dark'] button:focus-visible,
+[data-theme='dark'] input:focus-visible,
+[data-theme='dark'] select:focus-visible,
+[data-theme='dark'] textarea:focus-visible { outline-color: #f5c451; }
+
+/* Subtle ruled line when a running balance reaches zero. */
+.notebook-double-rule td {
+  border-bottom: 3px double #0f172a !important;
+}
+[data-theme='dark'] .notebook-double-rule td {
+  border-bottom-color: #edf3fb !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
