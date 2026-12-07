@@ -120,4 +120,6 @@ Screenshots are intentionally kept minimal. The logo above identifies the applic
 
 Source: https://github.com/ABugDrone/Dronebug-Business-Ledger
 
+The 1.3.0 Windows installer is `Golden Kobo Plus Ledger_1.3.0_x64-setup.exe`, 4.89 MiB, under the 5 MB target.
+
 Documentation is updated with every push. Each push records the version notes above so the repository always explains what changed.
