@@ -115,3 +115,9 @@ Current release. A substantial ledger and reporting update.
 The application identifier is intentionally unchanged from the earlier Dronebug Ledger builds so that existing offline records remain available after upgrades.
 
 Screenshots are intentionally kept minimal. The logo above identifies the application; the interface is best inspected through the local preview or the built desktop app.
+
+## Repository
+
+Source: https://github.com/ABugDrone/Dronebug-Business-Ledger
+
+Documentation is updated with every push. Each push records the version notes above so the repository always explains what changed.
