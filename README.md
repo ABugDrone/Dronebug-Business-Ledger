@@ -66,6 +66,7 @@ Current release. Number entry and readability update.
 - Applied to all ten number fields: money out amount, stock price and units, stock transfer price and units, the inline edit rows, and the new business form.
 - Widened the main money and price fields slightly so grouped million-scale figures do not look cramped, keeping the existing clean layout.
 - Added four automated checks covering digit grouping and input cleaning.
+- Tidied installer packaging so only files from the current build are included. Old build output copied into `src/` and duplicate font files are no longer shipped, keeping the installer comfortably under the 5 MB target.
 
 ### 1.3.0
 
@@ -132,6 +133,6 @@ Screenshots are intentionally kept minimal. The logo above identifies the applic
 
 Source: https://github.com/ABugDrone/Dronebug-Business-Ledger
 
-The 1.3.0 Windows installer is `Golden Kobo Plus Ledger_1.3.0_x64-setup.exe`, 4.89 MiB, under the 5 MB target.
+The current Windows installer is `Golden Kobo Plus Ledger_1.3.1_x64-setup.exe`, 3.59 MiB (3,762,978 bytes), under the 5 MB target. The earlier 1.3.0 installer was 4.89 MiB.
 
 Documentation is updated with every push. Each push records the version notes above so the repository always explains what changed.

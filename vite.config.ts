@@ -5,6 +5,7 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  let currentBuildFiles = new Set<string>();
   return {
     build: {
       // PDF/XLSX/SQLite engines are intentionally bundled for a fully offline app.
@@ -16,27 +17,28 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Only files referenced by the built page belong in dist/assets. Older
+      // hashed bundles left behind by emptyOutDir: false would otherwise be
+      // packed into every installer and push it past the size target.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'clean-stale-build-assets',
         apply: 'build',
+        generateBundle(_options, bundle): void {
+          // Includes main bundles, lazy chunks and emitted binary assets.
+          currentBuildFiles = new Set(Object.keys(bundle).map((file) => path.basename(file)));
+        },
         closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
+          if (error) return;
           const distDir = path.resolve(import.meta.dirname, 'dist');
-          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            // The Golden Kobo logo is already served once from public/assets/aistudio;
-            // copying the original again would nearly double the NSIS installer size.
-            fs.cpSync(srcAssets, distAssets, {
-              recursive: true,
-              force: true,
-              filter: (source) => !source.endsWith('Golden Kobo Plus.png'),
-            });
+          const assetsDir = path.join(distDir, 'assets');
+          if (!fs.existsSync(assetsDir)) return;
+          for (const name of fs.readdirSync(assetsDir)) {
+            const file = path.join(assetsDir, name);
+            if (!fs.statSync(file).isFile()) continue;
+            const isHashedBundle = /-[\w-]{8,}\.(js|css)$/.test(name);
+            if (isHashedBundle && !currentBuildFiles.has(name)) {
+              fs.rmSync(file, { force: true });
+            }
           }
         },
       },
