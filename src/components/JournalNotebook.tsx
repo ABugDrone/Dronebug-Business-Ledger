@@ -25,6 +25,7 @@ import {
   SaleRecord,
 } from '../types/ledger';
 import { CurrencySelect } from './CurrencySelect';
+import { NumberField } from './NumberField';
 import {
   computeBusinessLedger,
   computeBusinessSummary,
@@ -553,23 +554,17 @@ export function JournalNotebook({
                 </label>
                 <label className="w-28 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">Price</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={stockEdit.price}
-                    onChange={(e) => setStockEdit((d) => ({ ...d, price: e.target.value }))}
+                    onChange={(value) => setStockEdit((d) => ({ ...d, price: value }))}
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular"
                   />
                 </label>
                 <label className="w-24 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">Units</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={stockEdit.units}
-                    onChange={(e) => setStockEdit((d) => ({ ...d, units: e.target.value }))}
+                    onChange={(value) => setStockEdit((d) => ({ ...d, units: value }))}
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular"
                   />
                 </label>
@@ -592,12 +587,9 @@ export function JournalNotebook({
                 </label>
                 <label className="w-32 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">Amount</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={debitEdit.amount}
-                    onChange={(e) => setDebitEdit((d) => ({ ...d, amount: e.target.value }))}
+                    onChange={(value) => setDebitEdit((d) => ({ ...d, amount: value }))}
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular"
                   />
                 </label>
@@ -865,16 +857,13 @@ export function JournalNotebook({
                     ))}
                   </select>
                 </label>
-                <label className="w-36 block">
+                <label className="w-40 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">
                     Amount ({business.currency})
                   </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={debitDraft.amount}
-                    onChange={(e) => setDebitDraft((d) => ({ ...d, amount: e.target.value, error: undefined }))}
+                    onChange={(value) => setDebitDraft((d) => ({ ...d, amount: value, error: undefined }))}
                     placeholder="0.00"
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular num-input"
                   />
@@ -942,26 +931,20 @@ export function JournalNotebook({
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                   />
                 </label>
-                <label className="w-36 block">
+                <label className="w-40 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">Price per unit</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={stockDraft.price}
-                    onChange={(e) => setStockDraft((d) => ({ ...d, price: e.target.value, error: undefined }))}
+                    onChange={(value) => setStockDraft((d) => ({ ...d, price: value, error: undefined }))}
                     placeholder="0.00"
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular num-input"
                   />
                 </label>
                 <label className="w-28 block">
                   <span className="block text-[11px] font-medium text-slate-500 mb-1">Units</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
+                  <NumberField
                     value={stockDraft.units}
-                    onChange={(e) => setStockDraft((d) => ({ ...d, units: e.target.value, error: undefined }))}
+                    onChange={(value) => setStockDraft((d) => ({ ...d, units: value, error: undefined }))}
                     placeholder="0"
                     className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular num-input"
                   />
@@ -1011,26 +994,20 @@ export function JournalNotebook({
                         ))}
                       </select>
                     </label>
-                    <label className="w-32 block">
+                    <label className="w-40 block">
                       <span className="block text-[11px] font-medium text-slate-500 mb-1">Price per unit</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
+                      <NumberField
                         value={transferDraft.price}
-                        onChange={(e) => setTransferDraft((d) => ({ ...d, price: e.target.value, error: undefined }))}
+                        onChange={(value) => setTransferDraft((d) => ({ ...d, price: value, error: undefined }))}
                         placeholder={suggestedPrice || '0.00'}
                         className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular num-input"
                       />
                     </label>
                     <label className="w-28 block">
                       <span className="block text-[11px] font-medium text-slate-500 mb-1">Units</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
+                      <NumberField
                         value={transferDraft.units}
-                        onChange={(e) => setTransferDraft((d) => ({ ...d, units: e.target.value, error: undefined }))}
+                        onChange={(value) => setTransferDraft((d) => ({ ...d, units: value, error: undefined }))}
                         placeholder="0"
                         className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono-tabular num-input"
                       />

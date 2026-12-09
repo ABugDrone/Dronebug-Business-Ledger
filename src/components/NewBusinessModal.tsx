@@ -9,6 +9,7 @@ import {
 import { generateId, getTodayOSDate, round2, formatMoney } from '../utils/ledgerMath';
 import { useModalAccessibility } from '../utils/modalAccessibility';
 import { CurrencySelect } from './CurrencySelect';
+import { NumberField } from './NumberField';
 
 interface NewBusinessModalProps {
   isOpen: boolean;
@@ -232,12 +233,9 @@ export function NewBusinessModal({
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Price per Unit ({currency})
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
+                    <NumberField
                       value={unitPrice}
-                      onChange={(e) => setUnitPrice(e.target.value)}
+                      onChange={setUnitPrice}
                       placeholder="0.00"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono-tabular"
                     />
@@ -246,12 +244,9 @@ export function NewBusinessModal({
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       Units
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
+                    <NumberField
                       value={units}
-                      onChange={(e) => setUnits(e.target.value)}
+                      onChange={setUnits}
                       placeholder="0"
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-mono-tabular"
                     />

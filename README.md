@@ -14,6 +14,7 @@ A private, offline ledger for small businesses. Keep one continuous book for eac
 - Date-range report preview before saving, with PDF or Excel output, landscape A4 layout, and saved business details in the header.
 - Multiple businesses with individual colours, currencies, and Nigerian Naira as the default.
 - Light, dark, and follow-the-computer appearance, with Windows tabular fonts and five text sizes.
+- Number fields add separators as you type, so 1000000 displays as 1,000,000 and large amounts are easier to check before saving.
 - Everything stays on the device. No internet is needed and no account is required.
 
 ## How to run it locally
@@ -55,9 +56,20 @@ The desktop app keeps its records in the Windows AppData folder under the applic
 
 ## Version history
 
+### 1.3.1
+
+Current release. Number entry and readability update.
+
+- Number fields now insert a comma after every three digits as the value is typed, for example 1,000, 100,000 and 1,000,000. This reduces typing mistakes on large amounts.
+- The separators are visual only. Values are still kept as plain numbers, so all calculations, saved records, and reports are unchanged.
+- Decimal amounts, pasted values containing separators or currency symbols, and editing in the middle of a number are handled correctly.
+- Applied to all ten number fields: money out amount, stock price and units, stock transfer price and units, the inline edit rows, and the new business form.
+- Widened the main money and price fields slightly so grouped million-scale figures do not look cramped, keeping the existing clean layout.
+- Added four automated checks covering digit grouping and input cleaning.
+
 ### 1.3.0
 
-Current release. A substantial ledger and reporting update.
+A substantial ledger and reporting update.
 
 - Reworked the ledger around one continuous book per business. Stock added at any later date joins the same book instead of starting a new one.
 - Confirmed the accounting meaning: Debit records money out, including sales, expenses, shortages, taxes and other spending. Credit is Price multiplied by Units, the stock value.
