@@ -67,6 +67,7 @@ Current release. Number entry and readability update.
 - Widened the main money and price fields slightly so grouped million-scale figures do not look cramped, keeping the existing clean layout.
 - Added four automated checks covering digit grouping and input cleaning.
 - Tidied installer packaging so only files from the current build are included. Old build output copied into `src/` and duplicate font files are no longer shipped, keeping the installer comfortably under the 5 MB target.
+- Fixed the Windows installer automation on 10 December 2026. A committed npm lock file and a pinned Tauri command-line tool let the build run on every push to main; rapid successive pushes cancel superseded runs instead of sending repeated failure notices.
 
 ### 1.3.0
 
