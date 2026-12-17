@@ -154,4 +154,4 @@ The current Windows installer is `Golden Kobo Plus Ledger_1.4.0_x64-setup.exe`, 
 
 Documentation is updated with every push. Each push records the version notes above so the repository always explains what changed.
 
-Release record: version 1.4.0 was built and documented on 17 December 2026, following version 1.3.1 on 9 December 2026. The repository carries the complete version history from 1.0.0 through 1.4.0.
+Release record: version 1.4.0 was built, documented and pushed on 17 December 2026, following version 1.3.1 on 9 December 2026. The repository carries the complete version history from 1.0.0 through 1.4.0.
