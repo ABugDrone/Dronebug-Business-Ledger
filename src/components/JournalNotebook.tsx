@@ -7,6 +7,7 @@ import {
   FileText,
   Pencil,
   Plus,
+  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -55,7 +56,7 @@ interface JournalNotebookProps {
   onOpenReport: (businessId?: string) => void;
 }
 
-type FormTab = 'debit' | 'stock' | 'transfer';
+type FormTab = 'debit' | 'stock' | 'price-change' | 'transfer';
 
 interface DebitDraft {
   date: string;
@@ -84,6 +85,13 @@ interface TransferDraft {
   error?: string;
 }
 
+interface PriceChangeDraft {
+  date: string;
+  price: string;
+  note: string;
+  error?: string;
+}
+
 function freshDebitDraft(): DebitDraft {
   return {
     date: getTodayOSDate(),
@@ -97,6 +105,10 @@ function freshDebitDraft(): DebitDraft {
 
 function freshStockDraft(): StockDraft {
   return { date: getTodayOSDate(), note: '', price: '', units: '' };
+}
+
+function freshPriceChangeDraft(): PriceChangeDraft {
+  return { date: getTodayOSDate(), price: '', note: '' };
 }
 
 export function JournalNotebook({
@@ -134,15 +146,24 @@ export function JournalNotebook({
     price: '',
     note: '',
   });
+  const [priceChangeDraft, setPriceChangeDraft] = useState<PriceChangeDraft>(freshPriceChangeDraft);
 
   const [editingStockId, setEditingStockId] = useState<string | null>(null);
   const [stockEdit, setStockEdit] = useState<StockDraft>(freshStockDraft);
   const [editingDebitId, setEditingDebitId] = useState<string | null>(null);
   const [debitEdit, setDebitEdit] = useState<DebitDraft>(freshDebitDraft);
+  const [editingPriceChangeId, setEditingPriceChangeId] = useState<string | null>(null);
+  const [priceChangeEdit, setPriceChangeEdit] = useState<PriceChangeDraft>(freshPriceChangeDraft);
 
   const lastEntry = business.entries[business.entries.length - 1] || null;
   const suggestedPrice = lastEntry ? String(lastEntry.unitPrice) : '';
   const otherBusinesses = businesses.filter((b) => b.id !== business.id);
+  const latestLine = ledger.lines[ledger.lines.length - 1] || null;
+  const currentEru = latestLine?.eru || 0;
+  const currentPrice = latestLine?.effectivePrice || 0;
+  const priceChangePreview = round2(
+    Math.max(0, parseFloat(priceChangeDraft.price) || 0) * currentEru,
+  );
 
   const stockPreview = round2(
     Math.max(0, parseFloat(stockDraft.price) || 0) * Math.max(0, parseFloat(stockDraft.units) || 0),
@@ -241,10 +262,76 @@ export function JournalNotebook({
     setTransferDraft((d) => ({ ...d, units: '', note: '', error: undefined }));
   }
 
+  function handlePriceChange(e: FormEvent) {
+    e.preventDefault();
+    const price = parseFloat(priceChangeDraft.price);
+    if (!Number.isFinite(price) || price <= 0) {
+      setPriceChangeDraft((d) => ({ ...d, error: 'Enter a new price greater than 0.' }));
+      return;
+    }
+    if (currentEru <= 0) {
+      setPriceChangeDraft((d) => ({ ...d, error: 'There is no stock on hand to revalue.' }));
+      return;
+    }
+    const created: JournalEntry = {
+      id: generateId('price-change'),
+      date: priceChangeDraft.date || getTodayOSDate(),
+      unitPrice: round2(price),
+      units: round2(currentEru),
+      itemNote: `Price change · ${priceChangeDraft.note.trim() || 'Revised unit price'}`,
+      sales: [],
+      createdAt: Date.now(),
+      stockKind: 'price-change',
+    };
+    onUpdateBusiness({ ...business, entries: [...business.entries, created] });
+    setPriceChangeDraft(freshPriceChangeDraft());
+  }
+
+  function startPriceChangeEdit(entryId: string) {
+    const entry = business.entries.find((x) => x.id === entryId);
+    if (!entry) return;
+    setEditingStockId(null);
+    setEditingDebitId(null);
+    setEditingPriceChangeId(entryId);
+    setPriceChangeEdit({
+      date: entry.date,
+      price: String(entry.unitPrice),
+      note: entry.itemNote.replace(/^Price change\s*·\s*/i, ''),
+    });
+  }
+
+  function savePriceChangeEdit() {
+    const price = parseFloat(priceChangeEdit.price);
+    if (!Number.isFinite(price) || price <= 0) return;
+    onUpdateBusiness({
+      ...business,
+      entries: business.entries.map((entry) =>
+        entry.id === editingPriceChangeId
+          ? {
+              ...entry,
+              date: priceChangeEdit.date || entry.date,
+              unitPrice: round2(price),
+              itemNote: `Price change · ${priceChangeEdit.note.trim() || 'Revised unit price'}`,
+            }
+          : entry,
+      ),
+    });
+    setEditingPriceChangeId(null);
+  }
+
+  function deletePriceChange(entryId: string) {
+    onUpdateBusiness({
+      ...business,
+      entries: business.entries.filter((entry) => entry.id !== entryId),
+    });
+    if (editingPriceChangeId === entryId) setEditingPriceChangeId(null);
+  }
+
   function startStockEdit(entryId: string) {
     const entry = business.entries.find((x) => x.id === entryId);
     if (!entry) return;
     setEditingDebitId(null);
+    setEditingPriceChangeId(null);
     setEditingStockId(entryId);
     setStockEdit({
       date: entry.date,
@@ -279,6 +366,7 @@ export function JournalNotebook({
     const sale = business.entries.flatMap((x) => x.sales).find((s) => s.id === saleId);
     if (!sale) return;
     setEditingStockId(null);
+    setEditingPriceChangeId(null);
     setEditingDebitId(saleId);
     setDebitEdit({
       date: sale.date,
@@ -509,9 +597,14 @@ export function JournalNotebook({
             {formatMoney(summary.remainingBalance, business.currency)}
           </div>
           <div className="text-xs text-slate-500 mt-0.5">
+            {summary.currentUnits.toLocaleString(undefined, {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 2,
+            })}{' '}
+            units on hand
             {summary.totalSurplus > 0
-              ? `Over by ${formatMoney(summary.totalSurplus, business.currency)}`
-              : `${summary.progressPercent}% of stock value used`}
+              ? ` · Over by ${formatMoney(summary.totalSurplus, business.currency)}`
+              : ''}
           </div>
         </div>
         <div className="p-4 lg:p-5 min-w-0">
@@ -538,8 +631,30 @@ export function JournalNotebook({
         </div>
 
         {/* Row editor */}
-        {(editingStockId || editingDebitId) && (
+        {(editingStockId || editingDebitId || editingPriceChangeId) && (
           <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-end gap-3 no-print">
+            {editingPriceChangeId && (
+              <>
+                {dateField('Date', priceChangeEdit.date, (v) => setPriceChangeEdit((d) => ({ ...d, date: v })))}
+                <label className="w-40 block">
+                  <span className="block text-[11px] font-medium text-slate-500 mb-1">New price</span>
+                  <NumberField
+                    value={priceChangeEdit.price}
+                    onChange={(value) => setPriceChangeEdit((d) => ({ ...d, price: value }))}
+                    className="field w-full px-3 py-2 rounded-lg border border-violet-300 text-sm font-mono-tabular"
+                  />
+                </label>
+                <label className="flex-1 min-w-[160px] block">
+                  <span className="block text-[11px] font-medium text-slate-500 mb-1">Reason</span>
+                  <input
+                    type="text"
+                    value={priceChangeEdit.note}
+                    onChange={(e) => setPriceChangeEdit((d) => ({ ...d, note: e.target.value }))}
+                    className="field w-full px-3 py-2 rounded-lg border border-violet-300 text-sm"
+                  />
+                </label>
+              </>
+            )}
             {editingStockId && (
               <>
                 {dateField('Date', stockEdit.date, (v) => setStockEdit((d) => ({ ...d, date: v })))}
@@ -606,7 +721,7 @@ export function JournalNotebook({
             )}
             <button
               type="button"
-              onClick={editingStockId ? saveStockEdit : saveDebitEdit}
+              onClick={editingPriceChangeId ? savePriceChangeEdit : editingStockId ? saveStockEdit : saveDebitEdit}
               className="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium"
             >
               Save changes
@@ -616,6 +731,7 @@ export function JournalNotebook({
               onClick={() => {
                 setEditingStockId(null);
                 setEditingDebitId(null);
+                setEditingPriceChangeId(null);
               }}
               className="px-3 py-2 rounded-lg text-xs font-medium text-slate-600"
             >
@@ -632,162 +748,208 @@ export function JournalNotebook({
                 <th className="py-2.5 px-3 whitespace-nowrap">Item / Note</th>
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">Price</th>
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">Units</th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap">(Stock) Transfer In</th>
-                <th className="py-2.5 px-3 text-right whitespace-nowrap">(Stock) Transfer Out</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">Moving In</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">Moving Out</th>
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">Debit</th>
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">Credit (Price × Units)</th>
                 <th className="py-2.5 px-3 whitespace-nowrap">Method / Type</th>
                 <th className="py-2.5 px-3 text-right whitespace-nowrap">Remaining</th>
+                <th className="py-2.5 px-3 text-right whitespace-nowrap">ERU (Expected Remaining Units)</th>
                 <th className="py-2.5 px-2 w-16 no-print" aria-label="Row actions" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {ledger.lines.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-8 px-4 text-center text-xs text-slate-500">
+                  <td colSpan={12} className="py-8 px-4 text-center text-xs text-slate-500">
                     This book is empty. Add your first stock below to begin.
                   </td>
                 </tr>
               ) : (
-                ledger.lines.map((line) => (
-                  <tr
-                    key={line.id}
-                    className={`transition-colors ${
-                      line.balancedMarker ? 'notebook-double-rule' : ''
-                    } ${line.kind === 'stock' ? 'bg-slate-50/40 font-medium' : 'hover:bg-slate-50/70'} ${
-                      line.kind === 'debit' && !line.confirmed ? 'bg-amber-50/30' : ''
-                    }`}
-                  >
-                    <td className="py-3 px-3 font-mono-tabular text-xs whitespace-nowrap">
-                      {formatDisplayDate(line.date)}
-                    </td>
-                    <td className="py-3 px-3 max-w-[260px]">
-                      <span className="block truncate" title={line.note}>{line.note}</span>
-                      {line.kind === 'stock' && (
-                        <span className="text-[11px] font-normal text-slate-500">
-                          {line.stockKind === 'transfer-in'
-                            ? `Stock received${line.transferTargetName ? ` from ${line.transferTargetName}` : ''}`
-                            : line.stockKind === 'added'
-                              ? 'Stock added'
-                              : 'Opening stock'}
+                ledger.lines.map((line) => {
+                  const isPriceChange = line.stockKind === 'price-change';
+                  const isTransferIn = line.stockKind === 'transfer-in';
+                  const star = isPriceChange ? (
+                    <span className="text-violet-600">*</span>
+                  ) : null;
+                  const rowTone = isPriceChange
+                    ? 'bg-violet-50/70 text-violet-900'
+                    : line.balancedMarker
+                      ? 'notebook-double-rule'
+                      : line.kind === 'stock'
+                        ? 'bg-slate-50/40 font-medium'
+                        : 'hover:bg-slate-50/70';
+                  return (
+                    <tr key={line.id} className={`transition-colors ${rowTone}`}>
+                      <td className="py-3 px-3 font-mono-tabular text-xs whitespace-nowrap">
+                        {star}{formatDisplayDate(line.date)}
+                      </td>
+                      <td className="py-3 px-3 max-w-[260px]">
+                        <span className="block truncate" title={line.note}>
+                          {star}{line.note}
                         </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
-                      {line.unitPrice === null ? '—' : formatMoney(line.unitPrice, business.currency)}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
-                      {line.units === null ? '—' : line.units.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
-                      {line.transferInAmount > 0 ? (
-                        <span className="text-slate-900">
-                          {formatMoney(line.transferInAmount, business.currency)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
-                      {line.transferOutAmount > 0 ? (
-                        <span className="text-red-600">
-                          ({formatMoney(line.transferOutAmount, business.currency)})
-                          <span className="block text-[11px] font-normal">
-                            to {line.transferTargetName}
+                        {line.kind === 'stock' && (
+                          <span className={`text-[11px] font-normal ${isPriceChange ? 'text-violet-600' : 'text-slate-500'}`}>
+                            {isPriceChange
+                              ? 'Stock revalued at the new price'
+                              : line.stockKind === 'transfer-in'
+                                ? `Stock transfer in${line.transferTargetName ? ` from ${line.transferTargetName}` : ''}`
+                                : line.stockKind === 'added'
+                                  ? 'Stock added'
+                                  : 'Opening stock'}
                           </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
+                        {star}
+                        <span className={isPriceChange ? 'text-violet-800 font-semibold' : ''}>
+                          {line.unitPrice === null ? '—' : formatMoney(line.unitPrice, business.currency)}
                         </span>
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
-                      {line.kind === 'debit' ? (
-                        line.category === 'transfer' ? (
-                          <span className="text-red-600">({formatMoney(line.debitAmount, business.currency)})</span>
-                        ) : (
-                          <span className={line.confirmed ? 'text-emerald-700' : 'text-amber-700'}>
-                            {formatMoney(line.debitAmount, business.currency)}
-                          </span>
-                        )
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
-                      {line.kind === 'stock' ? (
-                        formatMoney(line.creditAmount, business.currency)
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      {line.kind === 'stock' ? (
-                        <span className="text-xs text-slate-500">Stock value</span>
-                      ) : (
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="font-medium">{debitCategoryLabel(line.category || 'sale')}</span>
-                          {line.category !== 'transfer' && (
-                            <span className="text-slate-500">
-                              · {line.method === 'transfer' ? 'Bank Transfer' : 'Cash'}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
+                        {star}
+                        {line.units === null ? '—' : line.units.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                        {star}
+                        {line.transferInAmount > 0 ? (
+                          <span className="text-emerald-700">
+                            {formatMoney(line.transferInAmount, business.currency)}
+                            <span className="block text-[11px] font-normal">
+                              +{(line.transferUnits || 0).toLocaleString()} units · from {line.transferTargetName}
                             </span>
-                          )}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                        {star}
+                        {line.transferOutAmount > 0 ? (
+                          <span className="text-red-600">
+                            ({formatMoney(line.transferOutAmount, business.currency)})
+                            <span className="block text-[11px] font-normal">
+                              −{(line.transferUnits || 0).toLocaleString()} units · to {line.transferTargetName}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                        {star}
+                        {line.kind === 'debit' ? (
+                          line.category === 'transfer' ? (
+                            <span className="text-red-600">({formatMoney(line.debitAmount, business.currency)})</span>
+                          ) : (
+                            <span className={line.confirmed ? 'text-emerald-700' : 'text-amber-700'}>
+                              {formatMoney(line.debitAmount, business.currency)}
+                            </span>
+                          )
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap">
+                        {star}
+                        {line.kind === 'stock' ? (
+                          <span className={isPriceChange ? 'text-violet-800' : isTransferIn ? 'text-emerald-700' : ''}>
+                            {formatMoney(line.creditAmount, business.currency)}
+                            {isPriceChange && line.revaluationFrom !== null && (
+                              <span className="block text-[11px] font-normal text-violet-600">
+                                from {formatMoney(line.revaluationFrom, business.currency)}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {line.kind === 'stock' ? (
+                          <span className={`text-xs ${isPriceChange ? 'text-violet-700 font-semibold' : 'text-slate-500'}`}>
+                            {star} {isPriceChange ? 'Stock revalued' : 'Stock value'}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-medium">{debitCategoryLabel(line.category || 'sale')}</span>
+                            {line.category !== 'transfer' && (
+                              <span className="text-slate-500">
+                                · {line.method === 'transfer' ? 'Bank Transfer' : 'Cash'}
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => line.saleId && toggleConfirmed(line.saleId)}
+                              className={`inline-flex items-center gap-1 font-medium no-print ${
+                                line.confirmed ? 'text-emerald-700' : 'text-amber-700 underline'
+                              }`}
+                              title={line.confirmed ? 'Mark as not received yet' : 'Mark as received'}
+                            >
+                              {line.confirmed ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                              <span>{line.confirmed ? 'Received' : 'Confirm?'}</span>
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                      <td className={`py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap ${isPriceChange ? 'text-violet-800' : 'text-red-600'}`}>
+                        {star}{formatMoney(line.balanceAfter, business.currency)}
+                        {line.surplusAfter > 0 && (
+                          <span className="block text-[11px] font-normal text-emerald-700">
+                            +{formatMoney(line.surplusAfter, business.currency)} over
+                          </span>
+                        )}
+                      </td>
+                      <td className={`py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap ${isPriceChange ? 'text-violet-800' : 'text-slate-700'}`}>
+                        {star}
+                        {line.eru.toLocaleString(undefined, {
+                          minimumFractionDigits: 0,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="py-3 px-2 text-right no-print">
+                        <div className="inline-flex items-center gap-0.5">
                           <button
                             type="button"
-                            onClick={() => line.saleId && toggleConfirmed(line.saleId)}
-                            className={`inline-flex items-center gap-1 font-medium no-print ${
-                              line.confirmed ? 'text-emerald-700' : 'text-amber-700 underline'
-                            }`}
-                            title={line.confirmed ? 'Mark as not received yet' : 'Mark as received'}
+                            onClick={() => {
+                              if (isPriceChange) startPriceChangeEdit(line.entryId);
+                              else if (line.kind === 'stock') startStockEdit(line.entryId);
+                              else if (line.saleId) startDebitEdit(line.saleId);
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-slate-900"
+                            aria-label="Edit row"
                           >
-                            {line.confirmed ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                            <span>{line.confirmed ? 'Received' : 'Confirm?'}</span>
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isPriceChange) deletePriceChange(line.entryId);
+                              else if (line.kind === 'stock') deleteStock(line.entryId);
+                              else if (line.saleId) deleteDebit(line.saleId);
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-red-600"
+                            aria-label="Delete row"
+                          >
+                            <X className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono-tabular font-semibold whitespace-nowrap text-red-600">
-                      {formatMoney(line.balanceAfter, business.currency)}
-                      {line.surplusAfter > 0 && (
-                        <span className="block text-[11px] font-normal text-emerald-700">
-                          +{formatMoney(line.surplusAfter, business.currency)} over
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-2 text-right no-print">
-                      <div className="inline-flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            line.kind === 'stock'
-                              ? startStockEdit(line.entryId)
-                              : line.saleId && startDebitEdit(line.saleId)
-                          }
-                          className="p-1 rounded text-slate-400 hover:text-slate-900"
-                          aria-label="Edit row"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            line.kind === 'stock'
-                              ? deleteStock(line.entryId)
-                              : line.saleId && deleteDebit(line.saleId)
-                          }
-                          className="p-1 rounded text-slate-400 hover:text-red-600"
-                          aria-label="Delete row"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-slate-200 bg-slate-50/70 text-xs font-semibold">
-                <td colSpan={4} className="py-3 px-3">Book totals</td>
+                <td colSpan={4} className="py-3 px-3">
+                  Book totals
+                  {ledger.totalRevaluation > 0 && (
+                    <span className="block text-[10px] font-normal text-violet-700">
+                      includes {formatMoney(ledger.totalRevaluation, business.currency)} revalued
+                    </span>
+                  )}
+                </td>
                 <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
                   {formatMoney(ledger.totalTransferIn, business.currency)}
                 </td>
@@ -804,6 +966,12 @@ export function JournalNotebook({
                 <td className="py-3 px-3 text-right font-mono-tabular text-red-600 whitespace-nowrap">
                   {formatMoney(ledger.remainingBalance, business.currency)}
                 </td>
+                <td className="py-3 px-3 text-right font-mono-tabular whitespace-nowrap">
+                  {ledger.currentUnits.toLocaleString(undefined, {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
                 <td className="no-print" />
               </tr>
             </tfoot>
@@ -817,6 +985,7 @@ export function JournalNotebook({
               [
                 { id: 'debit', label: 'Record Money(Dr)' },
                 { id: 'stock', label: 'Add stock (Cr)' },
+                { id: 'price-change', label: 'Price Change' },
                 { id: 'transfer', label: 'Move Stock To Another Business' },
               ] as { id: FormTab; label: string }[]
             ).map((tab) => (
@@ -967,11 +1136,71 @@ export function JournalNotebook({
             </form>
           )}
 
+          {activeTab === 'price-change' && (
+            <form onSubmit={handlePriceChange} className="p-5 space-y-3 bg-violet-50/30">
+              <div className="text-xs font-semibold text-violet-800 flex items-center gap-1.5">
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>The stock still on hand keeps its units and takes the new price. Nothing is added or removed.</span>
+              </div>
+              {priceChangeDraft.error && (
+                <div role="alert" className="text-xs text-red-700 font-medium">{priceChangeDraft.error}</div>
+              )}
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="w-36">
+                  {dateField('Date', priceChangeDraft.date, (v) => setPriceChangeDraft((d) => ({ ...d, date: v })))}
+                </div>
+                <label className="w-36 block">
+                  <span className="block text-[11px] font-medium text-slate-500 mb-1">Units on hand (from ERU)</span>
+                  <div className="field w-full px-3 py-2 rounded-lg border border-violet-200 bg-violet-50 text-sm font-mono-tabular text-violet-900">
+                    {currentEru.toLocaleString(undefined, {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 2,
+                    })}
+                  </div>
+                </label>
+                <label className="w-40 block">
+                  <span className="block text-[11px] font-medium text-slate-500 mb-1">
+                    New price ({business.currency})
+                  </span>
+                  <NumberField
+                    value={priceChangeDraft.price}
+                    onChange={(value) => setPriceChangeDraft((d) => ({ ...d, price: value, error: undefined }))}
+                    placeholder="0.00"
+                    className="field w-full px-3 py-2 rounded-lg border border-violet-300 bg-white text-sm font-mono-tabular num-input"
+                  />
+                </label>
+                <label className="flex-1 min-w-[170px] block">
+                  <span className="block text-[11px] font-medium text-slate-500 mb-1">Reason (type yourself)</span>
+                  <input
+                    type="text"
+                    value={priceChangeDraft.note}
+                    onChange={(e) => setPriceChangeDraft((d) => ({ ...d, note: e.target.value }))}
+                    placeholder="e.g. Market price review, new supplier cost"
+                    className="field w-full px-3 py-2 rounded-lg border border-violet-300 bg-white text-sm"
+                  />
+                </label>
+                <div className="px-2 py-1 text-right">
+                  <div className="text-[11px] font-medium text-violet-700">New stock value</div>
+                  <div className="font-mono-tabular text-base font-bold text-violet-800">
+                    {formatMoney(priceChangePreview, business.currency)}
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-violet-700 text-white text-sm font-medium whitespace-nowrap shrink-0"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Revalue Stock</span>
+                </button>
+              </div>
+            </form>
+          )}
+
           {activeTab === 'transfer' && (
             <form onSubmit={handleTransfer} className="p-5 space-y-3">
               <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                 <ArrowRightLeft className="w-3.5 h-3.5" />
-                <span>Moving stock reduces this book in red brackets and adds the same stock to the other business.</span>
+                <span>This book shows a red bracket and a decrease note. The receiving book shows a green addition and an increase note.</span>
               </div>
               {otherBusinesses.length === 0 ? (
                 <div className="text-xs text-amber-700">Create a second business before moving stock.</div>
@@ -1022,10 +1251,17 @@ export function JournalNotebook({
                         className="field w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                       />
                     </label>
-                    <div className="px-2 py-1 text-right">
-                      <div className="text-[11px] font-medium text-slate-500">Value moved</div>
+                    <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 min-w-[210px]">
+                      <div className="text-[11px] font-medium text-slate-500">This book · moving out</div>
                       <div className="font-mono-tabular text-base font-bold text-red-600">
                         ({formatMoney(transferPreview, business.currency)})
+                      </div>
+                      <div className="text-[11px] font-normal text-red-600 mt-0.5">
+                        −{Math.max(0, parseFloat(transferDraft.units) || 0).toLocaleString()} units · stock decreases
+                      </div>
+                      <div className="border-t border-slate-200 mt-1.5 pt-1.5 text-[11px] font-medium text-emerald-700">
+                        +{Math.max(0, parseFloat(transferDraft.units) || 0).toLocaleString()} units ·{' '}
+                        {otherBusinesses.find((b) => b.id === transferDraft.targetId)?.name || 'Receiving business'} stock increases
                       </div>
                     </div>
                     <button

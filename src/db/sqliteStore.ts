@@ -198,6 +198,7 @@ function ensureSchema(db: Database): void {
   ensureColumn(db, 'sales', 'transfer_pair_id', 'TEXT');
   ensureColumn(db, 'sales', 'transfer_to_id', 'TEXT');
   ensureColumn(db, 'sales', 'transfer_from_id', 'TEXT');
+  ensureColumn(db, 'sales', 'transfer_units', 'REAL');
   ensureColumn(db, 'journal_entries', 'stock_kind', "TEXT NOT NULL DEFAULT 'opening'");
   ensureColumn(db, 'journal_entries', 'transfer_pair_id', 'TEXT');
   ensureColumn(db, 'journal_entries', 'transfer_from_id', 'TEXT');
@@ -217,7 +218,7 @@ function writeAllBusinessesToDb(db: Database, businesses: Business[]): void {
       'INSERT INTO journal_entries (id, business_id, date, unit_price, units, item_note, created_at, stock_kind, transfer_pair_id, transfer_from_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
     );
     const insertSale = db.prepare(
-      'INSERT INTO sales (id, entry_id, date, amount, method, confirmed, note, created_at, category, transfer_pair_id, transfer_to_id, transfer_from_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
+      'INSERT INTO sales (id, entry_id, date, amount, method, confirmed, note, created_at, category, transfer_pair_id, transfer_to_id, transfer_from_id, transfer_units) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
     );
 
     for (const biz of businesses) {
@@ -249,6 +250,7 @@ function writeAllBusinessesToDb(db: Database, businesses: Business[]): void {
             sale.transferPairId || null,
             sale.transferToId || null,
             sale.transferFromId || null,
+            sale.transferUnits ?? null,
           ]);
         }
       }
@@ -338,7 +340,7 @@ function readStateFromDb(db: Database): LoadedLedgerState {
   entryStmt.free();
 
   const saleStmt = db.prepare(
-    'SELECT id, entry_id, date, amount, method, confirmed, note, created_at, category, transfer_pair_id, transfer_to_id, transfer_from_id FROM sales ORDER BY created_at ASC;',
+    'SELECT id, entry_id, date, amount, method, confirmed, note, created_at, category, transfer_pair_id, transfer_to_id, transfer_from_id, transfer_units FROM sales ORDER BY created_at ASC;',
   );
   while (saleStmt.step()) {
     const row = saleStmt.getAsObject() as {
@@ -354,6 +356,7 @@ function readStateFromDb(db: Database): LoadedLedgerState {
       transfer_pair_id?: string;
       transfer_to_id?: string;
       transfer_from_id?: string;
+      transfer_units?: number;
     };
     const sale: SaleRecord = {
       id: row.id,
@@ -367,6 +370,7 @@ function readStateFromDb(db: Database): LoadedLedgerState {
       transferPairId: row.transfer_pair_id || undefined,
       transferToId: row.transfer_to_id || undefined,
       transferFromId: row.transfer_from_id || undefined,
+      transferUnits: row.transfer_units || undefined,
     };
     const parentEntry = entryMap.get(row.entry_id);
     if (parentEntry) {

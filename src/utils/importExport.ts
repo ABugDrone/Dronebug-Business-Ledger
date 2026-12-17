@@ -515,6 +515,8 @@ export interface ReportRow {
   credit: number;
   method: string;
   remaining: number;
+  eru: number;
+  isPriceChange: boolean;
 }
 
 export interface ReportData {
@@ -530,6 +532,7 @@ export interface ReportData {
     debit: number;
     credit: number;
     remaining: number;
+    eru: number;
   };
 }
 
@@ -539,12 +542,13 @@ const REPORT_HEADERS = [
   'Item / Note',
   'Price',
   'Units',
-  'Transfer In',
-  'Transfer Out',
+  'Moving In',
+  'Moving Out',
   'Debit',
   'Credit',
   'How',
   'Remaining',
+  'ERU (Expected Remaining Units)',
 ];
 
 export function buildReportData(config: ReportConfig): ReportData {
@@ -575,9 +579,13 @@ export function buildReportData(config: ReportConfig): ReportData {
           credit: line.creditAmount,
           method:
             line.kind === 'stock'
-              ? 'Stock value'
+              ? line.stockKind === 'price-change'
+                ? 'Stock revalued'
+                : 'Stock value'
               : `${line.category === 'transfer' ? 'Stock moved' : line.category === 'sale' ? 'Sale' : 'Expense'} · ${line.method === 'transfer' ? 'Bank Transfer' : 'Cash'}${line.confirmed ? '' : ' · not received yet'}`,
           remaining: line.balanceAfter,
+          eru: line.eru,
+          isPriceChange: line.stockKind === 'price-change',
         });
       });
   });
@@ -597,8 +605,9 @@ export function buildReportData(config: ReportConfig): ReportData {
         debit: round2(acc.debit + row.debit),
         credit: round2(acc.credit + row.credit),
         remaining: row.remaining,
+        eru: row.eru,
       }),
-      { transferIn: 0, transferOut: 0, debit: 0, credit: 0, remaining: 0 },
+      { transferIn: 0, transferOut: 0, debit: 0, credit: 0, remaining: 0, eru: 0 },
     ),
   };
 }
@@ -656,24 +665,33 @@ export function buildReportPDF(data: ReportData): jsPDF {
     });
   };
 
-  const body = data.rows.map((row) => [
-    formatDisplayDate(row.date),
-    row.business,
-    row.note,
-    row.price === null ? '—' : formatMoney(row.price, row.currency),
-    row.units === null ? '—' : String(row.units),
-    row.transferIn > 0 ? formatMoney(row.transferIn, row.currency) : '—',
-    row.transferOut > 0 ? `(${formatMoney(row.transferOut, row.currency)})` : '—',
-    row.debit > 0 ? formatMoney(row.debit, row.currency) : '—',
-    row.credit > 0 ? formatMoney(row.credit, row.currency) : '—',
-    row.method,
-    formatMoney(row.remaining, row.currency),
-  ]);
+  const body = data.rows.map((row) => {
+    const mark = (value: string) => (row.isPriceChange ? `*${value}` : value);
+    return [
+      mark(formatDisplayDate(row.date)),
+      mark(row.business),
+      mark(row.note),
+      mark(row.price === null ? '—' : formatMoney(row.price, row.currency)),
+      mark(row.units === null ? '—' : String(row.units)),
+      mark(row.transferIn > 0 ? formatMoney(row.transferIn, row.currency) : '—'),
+      mark(row.transferOut > 0 ? `(${formatMoney(row.transferOut, row.currency)})` : '—'),
+      mark(row.debit > 0 ? formatMoney(row.debit, row.currency) : '—'),
+      mark(row.credit > 0 ? formatMoney(row.credit, row.currency) : '—'),
+      mark(row.method),
+      mark(formatMoney(row.remaining, row.currency)),
+      mark(
+        row.eru.toLocaleString(undefined, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        }),
+      ),
+    ];
+  });
 
   autoTable(doc, {
     startY: 112,
     head: [REPORT_HEADERS],
-    body: body.length > 0 ? body : [['—', data.scope, 'No entries in this period', '—', '—', '—', '—', '—', '—', '—', '—']],
+    body: body.length > 0 ? body : [['—', data.scope, 'No entries in this period', '—', '—', '—', '—', '—', '—', '—', '—', '—']],
     foot: [
       [
         'Totals',
@@ -687,6 +705,10 @@ export function buildReportPDF(data: ReportData): jsPDF {
         formatMoney(data.totals.credit, '₦'),
         '',
         formatMoney(data.totals.remaining, '₦'),
+        data.totals.eru.toLocaleString(undefined, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        }),
       ],
     ],
     theme: 'grid',
@@ -705,6 +727,7 @@ export function buildReportPDF(data: ReportData): jsPDF {
       8: { cellWidth: 54, halign: 'right' },
       9: { cellWidth: 86 },
       10: { cellWidth: 60, halign: 'right', textColor: [220, 38, 38] },
+      11: { cellWidth: 48, halign: 'right' },
     },
     didDrawPage: drawHeader,
   });
@@ -741,15 +764,16 @@ export function buildReportWorkbook(data: ReportData): XLSX.WorkBook {
     aoa.push([
       row.date,
       row.business,
-      row.note,
+      row.isPriceChange ? `*${row.note}` : row.note,
       row.price ?? '',
       row.units ?? '',
       row.transferIn || '',
       row.transferOut ? -row.transferOut : '',
       row.debit || '',
       row.credit || '',
-      row.method,
+      row.isPriceChange ? `*${row.method}` : row.method,
       row.remaining,
+      row.eru,
     ]);
   });
   aoa.push([
@@ -764,6 +788,7 @@ export function buildReportWorkbook(data: ReportData): XLSX.WorkBook {
     data.totals.credit,
     '',
     data.totals.remaining,
+    data.totals.eru,
   ]);
 
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
@@ -794,10 +819,11 @@ export function buildReportWorkbook(data: ReportData): XLSX.WorkBook {
     { wch: 14 },
     { wch: 30 },
     { wch: 16 },
+    { wch: 26 },
   ];
   sheet['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 10 } },
-    { s: { r: 4, c: 0 }, e: { r: 4, c: 10 } },
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+    { s: { r: 4, c: 0 }, e: { r: 4, c: 11 } },
   ];
 
   const workbook = XLSX.utils.book_new();

@@ -124,7 +124,16 @@ export function computeBusinessLedger(
   business: Business,
   businessNames?: Map<string, string>,
 ): BusinessLedger {
-  const raw: Omit<LedgerLine, 'balanceAfter' | 'balancedMarker' | 'surplusAfter'>[] = [];
+  const raw: Omit<
+    LedgerLine,
+    | 'balanceAfter'
+    | 'eru'
+    | 'effectivePrice'
+    | 'previousBalance'
+    | 'revaluationFrom'
+    | 'balancedMarker'
+    | 'surplusAfter'
+  >[] = [];
 
   business.entries.forEach((entry) => {
     const stockKind = entry.stockKind || 'opening';
@@ -134,16 +143,21 @@ export function computeBusinessLedger(
       kind: 'stock',
       note:
         entry.itemNote ||
-        (stockKind === 'transfer-in'
-          ? 'Stock received'
-          : stockKind === 'added'
-            ? 'Stock added'
-            : 'Opening stock'),
+        (stockKind === 'price-change'
+          ? 'Price change'
+          : stockKind === 'transfer-in'
+            ? 'Stock transfer in'
+            : stockKind === 'added'
+              ? 'Stock added'
+              : 'Opening stock'),
       unitPrice: entry.unitPrice,
       units: entry.units,
       creditAmount: round2(Math.max(0, entry.unitPrice) * Math.max(0, entry.units)),
       debitAmount: 0,
-      transferInAmount: stockKind === 'transfer-in' ? round2(Math.max(0, entry.unitPrice) * Math.max(0, entry.units)) : 0,
+      transferInAmount:
+        stockKind === 'transfer-in'
+          ? round2(Math.max(0, entry.unitPrice) * Math.max(0, entry.units))
+          : 0,
       transferOutAmount: 0,
       category: null,
       stockKind,
@@ -155,6 +169,7 @@ export function computeBusinessLedger(
         stockKind === 'transfer-in' && entry.transferFromId
           ? businessNames?.get(entry.transferFromId) || 'Another business'
           : null,
+      transferUnits: stockKind === 'transfer-in' ? entry.units : null,
     });
 
     entry.sales.forEach((sale) => {
@@ -167,7 +182,7 @@ export function computeBusinessLedger(
         note:
           sale.note ||
           (category === 'transfer'
-            ? `Stock sent to ${businessNames?.get(sale.transferToId || '') || 'another business'}`
+            ? `Stock transfer out to ${businessNames?.get(sale.transferToId || '') || 'another business'}`
             : debitCategoryLabel(category)),
         unitPrice: null,
         units: null,
@@ -185,6 +200,7 @@ export function computeBusinessLedger(
           category === 'transfer'
             ? businessNames?.get(sale.transferToId || '') || 'Another business'
             : null,
+        transferUnits: category === 'transfer' ? sale.transferUnits ?? null : null,
       });
     });
   });
@@ -196,10 +212,12 @@ export function computeBusinessLedger(
   });
 
   let balance = 0;
+  let currentPrice = 0;
   let totalCredit = 0;
   let totalDebit = 0;
   let totalTransferIn = 0;
   let totalTransferOut = 0;
+  let totalRevaluation = 0;
   let totalPending = 0;
   let totalUnits = 0;
   let confirmedCount = 0;
@@ -211,8 +229,17 @@ export function computeBusinessLedger(
   const lines: LedgerLine[] = raw.map((line) => {
     const previous = balance;
     let surplusAfter = 0;
+    let revaluationFrom: number | null = null;
 
-    if (line.kind === 'stock') {
+    if (line.kind === 'stock' && line.stockKind === 'price-change') {
+      // Revaluation: the same units are kept, but their credit value is replaced.
+      revaluationFrom = previous;
+      currentPrice = line.unitPrice || currentPrice;
+      balance = round2(line.creditAmount);
+      totalCredit = round2(totalCredit + line.creditAmount);
+      totalRevaluation = round2(totalRevaluation + line.creditAmount);
+    } else if (line.kind === 'stock') {
+      currentPrice = line.unitPrice || currentPrice;
       balance = round2(balance + line.creditAmount);
       totalCredit = round2(totalCredit + line.creditAmount);
       totalTransferIn = round2(totalTransferIn + line.transferInAmount);
@@ -235,12 +262,26 @@ export function computeBusinessLedger(
       balance = 0;
     }
 
+    const effectivePrice = currentPrice > 0 ? currentPrice : 0;
+    const eru = effectivePrice > 0 && balance > 0 ? round2(balance / effectivePrice) : 0;
+    const transferUnits =
+      line.kind === 'debit' && line.category === 'transfer' && line.transferUnits === null
+        ? effectivePrice > 0
+          ? round2(line.debitAmount / effectivePrice)
+          : null
+        : line.transferUnits;
+
     const balancedMarker = previous > 0 && balance === 0 && line.kind === 'debit';
     if (balancedMarker) markerCount += 1;
 
     return {
       ...line,
+      transferUnits,
       balanceAfter: Math.max(0, balance),
+      eru,
+      effectivePrice,
+      previousBalance: previous,
+      revaluationFrom,
       balancedMarker,
       surplusAfter,
     };
@@ -252,8 +293,10 @@ export function computeBusinessLedger(
     totalDebit,
     totalTransferIn,
     totalTransferOut,
+    totalRevaluation,
     totalPending,
     remainingBalance: Math.max(0, balance),
+    currentUnits: lines.length > 0 ? lines[lines.length - 1].eru : 0,
     surplus,
     totalUnits,
     confirmedCount,
@@ -278,6 +321,7 @@ export function computeBusinessSummary(business: Business): BusinessSummary {
     confirmedSalesCount: ledger.confirmedCount,
     pendingSalesCount: ledger.pendingCount,
     remainingBalance: ledger.remainingBalance,
+    currentUnits: ledger.currentUnits,
     totalSurplus: ledger.surplus,
     openEntriesCount: ledger.remainingBalance > 0 ? stockRows : 0,
     balancedEntriesCount: ledger.markerCount,

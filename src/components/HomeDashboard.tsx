@@ -37,9 +37,10 @@ export function HomeDashboard({
       acc.sales += s.totalConfirmedSales;
       acc.salesCount += s.totalSalesEntries;
       acc.remaining += s.remainingBalance;
+      acc.units += s.currentUnits;
       return acc;
     },
-    { inventory: 0, sales: 0, salesCount: 0, remaining: 0 },
+    { inventory: 0, sales: 0, salesCount: 0, remaining: 0, units: 0 },
   );
 
   return (
@@ -126,6 +127,13 @@ export function HomeDashboard({
               {hasSingleCurrency
                 ? formatMoney(totals.remaining, primaryCurrency)
                 : 'See cards below'}
+            </div>
+            <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
+              {totals.units.toLocaleString(undefined, {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              })}{' '}
+              units on hand
             </div>
           </div>
         </div>

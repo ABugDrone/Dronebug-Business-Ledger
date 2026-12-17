@@ -207,10 +207,10 @@ export function ExportPreviewModal({
             </div>
 
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[980px] text-[10px] border-collapse">
+              <table className="w-full min-w-[1120px] text-[10px] border-collapse">
                 <thead>
                   <tr className="bg-slate-900 text-white">
-                    {['Date', 'Business', 'Item / Note', 'Price', 'Units', 'Transfer In', 'Transfer Out', 'Debit', 'Credit', 'How', 'Remaining'].map((h) => (
+                    {['Date', 'Business', 'Item / Note', 'Price', 'Units', 'Moving In', 'Moving Out', 'Debit', 'Credit', 'How', 'Remaining', 'ERU (Expected Remaining Units)'].map((h) => (
                       <th key={h} className="px-2 py-1.5 text-left whitespace-nowrap font-medium">{h}</th>
                     ))}
                   </tr>
@@ -218,24 +218,30 @@ export function ExportPreviewModal({
                 <tbody>
                   {data.rows.length === 0 ? (
                     <tr>
-                      <td colSpan={11} className="px-2 py-8 text-center text-slate-500">
+                      <td colSpan={12} className="px-2 py-8 text-center text-slate-500">
                         No entries in this date range.
                       </td>
                     </tr>
                   ) : (
                     data.rows.map((row, idx) => (
-                      <tr key={`${row.business}-${row.date}-${idx}`} className="border-b border-slate-200">
-                        <td className="px-2 py-1.5 whitespace-nowrap">{formatDisplayDate(row.date)}</td>
-                        <td className="px-2 py-1.5 whitespace-nowrap">{row.business}</td>
-                        <td className="px-2 py-1.5 max-w-[180px] truncate" title={row.note}>{row.note}</td>
-                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.price === null ? '—' : formatMoney(row.price, row.currency)}</td>
-                        <td className="px-2 py-1.5 text-right">{row.units === null ? '—' : row.units}</td>
-                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.transferIn ? formatMoney(row.transferIn, row.currency) : '—'}</td>
-                        <td className="px-2 py-1.5 text-right text-red-600 whitespace-nowrap">{row.transferOut ? `(${formatMoney(row.transferOut, row.currency)})` : '—'}</td>
-                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.debit ? formatMoney(row.debit, row.currency) : '—'}</td>
-                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.credit ? formatMoney(row.credit, row.currency) : '—'}</td>
-                        <td className="px-2 py-1.5 max-w-[170px] truncate" title={row.method}>{row.method}</td>
-                        <td className="px-2 py-1.5 text-right text-red-600 font-semibold whitespace-nowrap">{formatMoney(row.remaining, row.currency)}</td>
+                      <tr
+                        key={`${row.business}-${row.date}-${idx}`}
+                        className={`border-b border-slate-200 ${
+                          row.isPriceChange ? 'bg-violet-50 text-violet-900' : ''
+                        }`}
+                      >
+                        <td className="px-2 py-1.5 whitespace-nowrap">{row.isPriceChange && '*'}{formatDisplayDate(row.date)}</td>
+                        <td className="px-2 py-1.5 whitespace-nowrap">{row.isPriceChange && '*'}{row.business}</td>
+                        <td className="px-2 py-1.5 max-w-[180px] truncate" title={row.note}>{row.isPriceChange && '*'}{row.note}</td>
+                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.isPriceChange && '*'}{row.price === null ? '—' : formatMoney(row.price, row.currency)}</td>
+                        <td className="px-2 py-1.5 text-right">{row.isPriceChange && '*'}{row.units === null ? '—' : row.units}</td>
+                        <td className="px-2 py-1.5 text-right whitespace-nowrap text-emerald-700">{row.isPriceChange && '*'}{row.transferIn ? formatMoney(row.transferIn, row.currency) : '—'}</td>
+                        <td className="px-2 py-1.5 text-right text-red-600 whitespace-nowrap">{row.isPriceChange && '*'}{row.transferOut ? `(${formatMoney(row.transferOut, row.currency)})` : '—'}</td>
+                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.isPriceChange && '*'}{row.debit ? formatMoney(row.debit, row.currency) : '—'}</td>
+                        <td className="px-2 py-1.5 text-right whitespace-nowrap">{row.isPriceChange && '*'}{row.credit ? formatMoney(row.credit, row.currency) : '—'}</td>
+                        <td className="px-2 py-1.5 max-w-[170px] truncate" title={row.method}>{row.isPriceChange && '*'}{row.method}</td>
+                        <td className="px-2 py-1.5 text-right text-red-600 font-semibold whitespace-nowrap">{row.isPriceChange && '*'}{formatMoney(row.remaining, row.currency)}</td>
+                        <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">{row.isPriceChange && '*'}{row.eru.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}</td>
                       </tr>
                     ))
                   )}
@@ -249,6 +255,9 @@ export function ExportPreviewModal({
                     <td className="px-2 py-2 text-right">{formatMoney(data.totals.credit, reportCurrency)}</td>
                     <td className="px-2 py-2" />
                     <td className="px-2 py-2 text-right text-red-600">{formatMoney(data.totals.remaining, reportCurrency)}</td>
+                    <td className="px-2 py-2 text-right">
+                      {data.totals.eru.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                    </td>
                   </tr>
                 </tfoot>
               </table>

@@ -177,8 +177,8 @@ export function debitCategoryLabel(category: DebitCategory | undefined): string 
   return 'Expense';
 }
 
-/** Stock rows are all the same kind of entry: Price x Units credited into the book. */
-export type StockKind = 'opening' | 'added' | 'transfer-in';
+/** Stock rows keep one continuous book. A price change revalues the units still on hand. */
+export type StockKind = 'opening' | 'added' | 'transfer-in' | 'price-change';
 
 export interface SaleRecord {
   id: string;
@@ -192,6 +192,7 @@ export interface SaleRecord {
   transferPairId?: string;
   transferToId?: string;
   transferFromId?: string;
+  transferUnits?: number; // units removed from the sending book
 }
 
 export interface JournalEntry {
@@ -246,6 +247,7 @@ export interface BusinessSummary {
   confirmedSalesCount: number;
   pendingSalesCount: number;
   remainingBalance: number;
+  currentUnits: number; // Expected Remaining Units at the latest row
   totalSurplus: number;
   openEntriesCount: number;
   balancedEntriesCount: number;
@@ -270,6 +272,11 @@ export interface LedgerLine {
   method: PaymentMethod | null;
   confirmed: boolean;
   balanceAfter: number; // Remaining column
+  eru: number; // Expected Remaining Units = balanceAfter / price at this row
+  effectivePrice: number; // price used to value the balance on this row
+  previousBalance: number; // balance before this row, used for revaluation notes
+  revaluationFrom: number | null; // old stock value replaced by a price change
+  transferUnits: number | null; // units moved in or out on a transfer row
   balancedMarker: boolean; // subtle double underline when the book reaches zero
   surplusAfter: number;
   entryId: string;
@@ -283,8 +290,10 @@ export interface BusinessLedger {
   totalDebit: number;
   totalTransferIn: number;
   totalTransferOut: number;
+  totalRevaluation: number; // credit value written by price changes
   totalPending: number;
   remainingBalance: number;
+  currentUnits: number;
   surplus: number;
   totalUnits: number;
   confirmedCount: number;

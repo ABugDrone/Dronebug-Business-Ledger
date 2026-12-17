@@ -9,7 +9,9 @@ A private, offline ledger for small businesses. Keep one continuous book for eac
 - One ledger book per business, kept for the long term. Adding stock later continues the same book; it never opens a new notebook.
 - Money out entries use two types: Sales and Expense. The person entering the record types the details themselves.
 - Stock value is Price multiplied by Units and appears as Credit. Sales, expenses, shortages, taxes and other money out appear as Debit.
-- Stock transfers between businesses create both sides at the same date. Transfer In is shown in black and adds to stock. Transfer Out is shown in red brackets and removes stock.
+- Moving stock between businesses creates both sides at the same date. Moving In is green and increases stock; Moving Out is red, in brackets, and reduces stock. Each shows the number of units moved.
+- The ERU column shows the balance as the number of units still on hand after each row.
+- A Price Change row revalues the units still on hand at a new price, keeping the same unit count. It is marked in violet with an asterisk on every cell.
 - When a running balance reaches zero, a small double rule marks the point and the book continues.
 - Date-range report preview before saving, with PDF or Excel output, landscape A4 layout, and saved business details in the header.
 - Multiple businesses with individual colours, currencies, and Nigerian Naira as the default.
@@ -55,6 +57,20 @@ The installer is written to `src-tauri/target/release/bundle/nsis/`.
 The desktop app keeps its records in the Windows AppData folder under the application identifier `com.dronebugtechnologies.ledger`. The web preview uses the browser's local storage. No data is sent anywhere.
 
 ## Version history
+
+### 1.4.0
+
+Current release. Book columns, price changes and clearer stock movement.
+
+- Added the ERU (Expected Remaining Units) column after Remaining. It shows Remaining divided by the price on that row, so the units still on hand are visible after every sale or expense.
+- Added a fourth entry tab, Price Change. It brings the current ERU units into the form and asks for a new price and a reason. The new row replaces the stock valuation with New Price multiplied by those units. No units are created or destroyed, and no profit or loss is recorded.
+- Price change rows are violet, with an asterisk before every cell including the description, in the book and in reports.
+- Renamed the stock movement columns to Moving In and Moving Out. Moving In is green with an increase note; Moving Out is red, bracketed, with a decrease note. The wording "stock transfer in/out" is kept in descriptions instead.
+- The transfer form previews both the decrease in this book and the increase in the receiving book before saving.
+- ERU is included in PDF, Excel and the on-screen report preview.
+- Added four tests for ERU, revaluation, transfer units and reading older saved books.
+
+Upgrade safety: the application identifier, device storage location and record layout are unchanged. The only change to saved records is one extra optional transfer-units field, added without rewriting existing rows. Old books with no price changes or transfer units open exactly as before, and their ERU figures are calculated from their existing prices and balances.
 
 ### 1.3.1
 
@@ -134,8 +150,8 @@ Screenshots are intentionally kept minimal. The logo above identifies the applic
 
 Source: https://github.com/ABugDrone/Dronebug-Business-Ledger
 
-The current Windows installer is `Golden Kobo Plus Ledger_1.3.1_x64-setup.exe`, 3.59 MiB (3,762,978 bytes), under the 5 MB target. The earlier 1.3.0 installer was 4.89 MiB.
+The current Windows installer is `Golden Kobo Plus Ledger_1.4.0_x64-setup.exe`, 3.59 MiB (3,765,235 bytes), under the 5 MB target. The earlier 1.3.1 installer was 3.59 MiB and the 1.3.0 installer was 4.89 MiB.
 
 Documentation is updated with every push. Each push records the version notes above so the repository always explains what changed.
 
-Release record: version 1.3.1 was built, documented, and pushed on 9 December 2026. The repository now carries the complete version history from 1.0.0 through 1.3.1.
+Release record: version 1.4.0 was built and documented on 17 December 2026, following version 1.3.1 on 9 December 2026. The repository carries the complete version history from 1.0.0 through 1.4.0.

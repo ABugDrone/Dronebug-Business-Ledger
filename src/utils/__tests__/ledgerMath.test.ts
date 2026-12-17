@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Business, JournalEntry, SaleRecord } from '../../types/ledger';
-import { computeBusinessSummary, computeEntryLedger, round2 } from '../ledgerMath';
+import {
+  computeBusinessLedger,
+  computeBusinessSummary,
+  computeEntryLedger,
+  round2,
+} from '../ledgerMath';
 
 function sale(overrides: Partial<SaleRecord>): SaleRecord {
   return {
@@ -114,6 +119,130 @@ describe('ledgerMath', () => {
     expect(summary.remainingBalance).toBe(40);
     expect(summary.balancedEntriesCount).toBe(0);
     expect(summary.openEntriesCount).toBe(2);
+  });
+
+  it('shows ERU as balance divided by the price on each row', () => {
+    const business: Business = {
+      id: 'biz-eru',
+      name: 'ERU Shop',
+      colorId: 'teal',
+      currency: '₦',
+      createdAt: 1,
+      entries: [
+        {
+          ...entry([sale({ date: '2026-01-02', amount: 30000 })], 100, 1000),
+          id: 'open-eru',
+          date: '2026-01-01',
+        },
+      ],
+    };
+    const ledger = computeBusinessLedger(business);
+    expect(ledger.lines.map((line) => line.eru)).toEqual([1000, 700]);
+    expect(ledger.currentUnits).toBe(700);
+    expect(ledger.remainingBalance).toBe(70000);
+  });
+
+  it('revalues the stock on hand without creating or destroying units', () => {
+    const business: Business = {
+      id: 'biz-revalue',
+      name: 'Revalue Shop',
+      colorId: 'plum',
+      currency: '₦',
+      createdAt: 1,
+      entries: [
+        {
+          ...entry([sale({ date: '2026-01-02', amount: 30000 })], 100, 1000),
+          date: '2026-01-01',
+        },
+        {
+          id: 'price-change',
+          date: '2026-01-03',
+          unitPrice: 120,
+          units: 700,
+          itemNote: 'Price change · market review',
+          sales: [sale({ date: '2026-01-04', amount: 24000 })],
+          createdAt: 3,
+          stockKind: 'price-change',
+        },
+      ],
+    };
+    const ledger = computeBusinessLedger(business);
+    const priceRow = ledger.lines.find((line) => line.id === 'stock:price-change');
+    expect(priceRow?.balanceAfter).toBe(84000);
+    expect(priceRow?.revaluationFrom).toBe(70000);
+    expect(priceRow?.eru).toBe(700);
+    expect(ledger.lines[ledger.lines.length - 1].eru).toBe(500);
+    expect(ledger.totalRevaluation).toBe(84000);
+    expect(ledger.totalUnits).toBe(1000);
+  });
+
+  it('carries transfer units on both sides of a move', () => {
+    const source: Business = {
+      id: 'source',
+      name: 'Store A',
+      colorId: 'cobalt',
+      currency: '₦',
+      createdAt: 1,
+      entries: [
+        {
+          ...entry(
+            [
+              sale({
+                date: '2026-01-02',
+                amount: 1200,
+                category: 'transfer',
+                transferToId: 'target',
+                transferUnits: 10,
+              }),
+            ],
+            120,
+            20,
+          ),
+        },
+      ],
+    };
+    const ledger = computeBusinessLedger(source);
+    const outRow = ledger.lines.find((line) => line.category === 'transfer');
+    expect(outRow?.transferUnits).toBe(10);
+    expect(outRow?.transferOutAmount).toBe(1200);
+    expect(outRow?.eru).toBe(10);
+  });
+
+  it('reads older saved books with no stock kind or transfer units', () => {
+    const legacy: Business = {
+      id: 'legacy',
+      name: 'Old Book',
+      colorId: 'amber',
+      currency: '₦',
+      createdAt: 1,
+      entries: [
+        {
+          id: 'old-entry',
+          date: '2026-01-01',
+          unitPrice: 100,
+          units: 20,
+          itemNote: 'Old opening stock',
+          sales: [
+            sale({ id: 'old-sale', date: '2026-01-02', amount: 500 }),
+            sale({
+              id: 'old-transfer',
+              date: '2026-01-03',
+              amount: 1000,
+              category: 'transfer',
+              transferToId: 'other',
+            }),
+          ],
+          createdAt: 1,
+        },
+      ],
+    };
+    const ledger = computeBusinessLedger(legacy, new Map([['other', 'Other Shop']]));
+    expect(ledger.lines.map((line) => line.stockKind)).toEqual(['opening', 'opening', 'opening']);
+    expect(ledger.remainingBalance).toBe(500);
+    expect(ledger.currentUnits).toBe(5);
+    const transfer = ledger.lines.find((line) => line.category === 'transfer');
+    expect(transfer?.transferUnits).toBe(10);
+    expect(transfer?.transferTargetName).toBe('Other Shop');
   });
 
   it('rounds monetary values to two decimal places', () => {
